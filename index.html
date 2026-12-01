@@ -1,0 +1,419 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Albedo.sh Favicon Generator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500&display=swap" rel="stylesheet">
+<link rel="icon" id="fav16" type="image/png" sizes="16x16">
+<link rel="icon" id="fav32" type="image/png" sizes="32x32">
+<style>
+  :root {
+    --bg: #1b151d; --panel: #221a25; --line: #3a2b42;
+    --fg: #e1d1e7; --hi: #f1e6f5; --muted: #a896ad; --acc: #ddb3ff; --mid: #8b63b0;
+    --mono: 'Paper Mono', 'JetBrains Mono', ui-monospace, monospace;
+    --sans: 'Hanken Grotesk', system-ui, sans-serif;
+  }
+  @font-face { font-family: 'Paper Mono'; src: url('fonts/PaperMono.woff2') format('woff2'); font-weight: 100 900; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.45 var(--sans); }
+  .wrap { max-width: 1240px; margin: 0 auto; padding: 36px 32px 48px; }
+  .kicker { font: 600 12px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--acc); }
+  h1 { font: 500 32px var(--mono); color: var(--hi); margin: 6px 0 4px; }
+  .sub { color: var(--muted); margin: 0 0 28px; max-width: 70ch; }
+  .layout { display: grid; grid-template-columns: 300px 1fr; gap: 28px; align-items: start; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 18px; }
+  h2 { font: 500 17px var(--mono); color: var(--hi); margin: 0 0 4px; }
+  .hint { color: var(--muted); font-size: 14px; margin: 0 0 14px; }
+
+  /* light pad: the visible hemisphere seen from the front */
+  .pad { position: relative; width: 262px; height: 262px; margin: 0 auto 10px; touch-action: none; cursor: crosshair; border-radius: 50%; outline: none; }
+  .pad canvas { width: 100%; height: 100%; display: block; }
+  .pad:focus-visible { box-shadow: 0 0 0 2px var(--acc); }
+  .pad .lbl { position: absolute; font: 11px var(--mono); color: var(--muted); pointer-events: none; }
+  .readout { display: flex; justify-content: space-between; font: 12px var(--mono); color: var(--muted); margin: 6px 2px 14px; }
+  .readout b { color: var(--hi); font-weight: 500; }
+
+  .compass { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 14px; }
+  button, .btn { font: 12px var(--mono); color: var(--fg); background: #2b2130; border: 1px solid var(--line); border-radius: 6px; padding: 7px 8px; cursor: pointer; text-decoration: none; text-align: center; }
+  button:hover, .btn:hover { border-color: var(--mid); color: var(--hi); }
+  button[aria-pressed="true"] { background: var(--mid); border-color: var(--mid); color: #fff; }
+  label.row { display: grid; grid-template-columns: 70px 1fr 40px; align-items: center; gap: 8px; font: 12px var(--mono); color: var(--muted); margin-bottom: 8px; }
+  input[type=range] { width: 100%; accent-color: var(--acc); }
+  .tools { display: flex; gap: 6px; margin-top: 12px; }
+  .tools button { flex: 1; }
+
+  .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
+  .zoom { display: flex; gap: 12px; margin: 12px 0 14px; }
+  .zoom figure { margin: 0; flex: 1; min-width: 0; }
+  .zoom figcaption { font: 10px var(--mono); color: var(--muted); margin-top: 4px; }
+  .grid { position: relative; width: 100%; aspect-ratio: 1; background: #35363a; }
+  .grid canvas { width: 100%; height: 100%; image-rendering: pixelated; display: block; }
+  .grid::after { content: ''; position: absolute; inset: 0; pointer-events: none;
+    background-image: linear-gradient(#ffffff12 1px, transparent 1px), linear-gradient(90deg, #ffffff12 1px, transparent 1px); }
+  .grid.g16::after { background-size: calc(100% / 16) calc(100% / 16); }
+  .grid.g32::after { background-size: calc(100% / 32) calc(100% / 32); }
+  .grid.light { background: #fff; }
+
+  .actual { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-bottom: 14px; }
+  .cards > * { min-width: 0; }
+  .actual div { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; padding: 3px 3px 7px; border-radius: 7px; border: 1px solid var(--line); }
+  .actual div.on-light { --track: #00000024; } .actual div.on-dark { --track: #ffffff24; }
+  .actual canvas, .tab canvas { image-rendering: pixelated; }
+  /* Two-state switch: a thin rail under the pair; the lit segment is the active side. */
+  .actual .pick { all: unset; cursor: pointer; position: relative; display: grid; place-items: center; aspect-ratio: 1; border-radius: 4px; }
+  .actual .pick::after { content: ''; position: absolute; left: 8px; right: 8px; bottom: -4px; height: 2px; border-radius: 1px; background: var(--track); transition: background .15s; }
+  .actual .pick:hover::after { background: #8b63b0aa; }
+  .actual .pick[aria-pressed="true"]::after { background: #ddb3ffe6; }
+  .actual .pick:focus-visible { box-shadow: inset 0 0 0 1.5px #ddb3ff88; }
+  .tabs { display: flex; gap: 6px; margin-bottom: 10px; }
+  .tab { flex: 1; display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 10px; border-radius: 8px 8px 0 0; font: 12px system-ui; }
+  .tab span { flex: 1; } .tab i { font-style: normal; opacity: .55; }
+  .downloads .arr { color: var(--acc); margin-left: 2px; }
+  .downloads { display: flex; flex-wrap: wrap; gap: 6px; }
+  code { font: 12px var(--mono); color: var(--acc); }
+  .credit { margin: 18px 0 0; padding-top: 16px; border-top: 1px solid var(--line); font-size: 14px; color: var(--muted); }
+  .credit .disclaimer { color: #8a8090; }
+  .credit .disclaimer::after { content: '·'; margin: 0 .5em; color: var(--muted); }
+  .credit a { color: var(--acc); text-decoration: none; border-bottom: 1px solid #ddb3ff55; }
+  .credit a:hover { border-bottom-color: var(--acc); }
+  .note { margin-top: 26px; font: 11px/1.6 var(--mono); color: var(--mid); }
+  .pal { display: flex; gap: 12px; font: 11px var(--mono); color: var(--muted); margin-top: 6px; flex-wrap: wrap; }
+  .pal i { display: inline-block; width: 12px; height: 12px; vertical-align: -2px; margin-right: 5px; outline: 1px solid #ffffff22; }
+  @media (max-width: 980px) { .layout, .cards { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Albedo.sh Favicon Generator</h1>
+  <p class="sub">Make your own albedo favicon with the light wherever you want it. Point the light at the globe, check both versions at real tab size on light and dark tabs, then download the PNGs or a ready-to-use <code>favicon.ico</code>.</p>
+
+  <div class="layout">
+    <div class="panel">
+      <h2>Light</h2>
+      <p class="hint">Drag to point the light; centre is head-on.</p>
+      <div class="pad" id="pad" tabindex="0" role="slider" aria-label="Light direction. Arrow keys move it.">
+        <canvas id="padCanvas" width="524" height="524"></canvas>
+        <span class="lbl" style="top:-2px;left:50%;transform:translateX(-50%)">N</span>
+        <span class="lbl" style="bottom:-2px;left:50%;transform:translateX(-50%)">S</span>
+        <span class="lbl" style="left:2px;top:50%;transform:translateY(-50%)">W</span>
+        <span class="lbl" style="right:2px;top:50%;transform:translateY(-50%)">E</span>
+      </div>
+      <div class="readout"><span>from <b id="azOut"></b></span><span>height <b id="elOut"></b></span></div>
+
+      <div class="compass" id="compass"></div>
+
+      <label class="row">angle <input type="range" id="az" min="0" max="359" step="1"><span id="azVal"></span></label>
+      <label class="row">height <input type="range" id="el" min="0" max="90" step="1"><span id="elVal"></span></label>
+
+      <div class="tools">
+        <button id="reset">Reset light</button>
+        <button id="copyLink">Copy link</button>
+      </div>
+      <div class="pal">
+        <span><i style="background:#1B151D"></i>1B151D</span><span><i style="background:#3A2B42"></i>3A2B42</span><span><i style="background:#8B63B0"></i>8B63B0</span><span><i style="background:#DDB3FF"></i>DDB3FF</span><span><i style="background:#F6EFF8"></i>F6EFF8</span>
+      </div>
+    </div>
+
+    <div class="cards" id="cards"></div>
+  </div>
+
+  <p class="note">
+    How it works: every pixel of the globe is a point on a sphere. For each one, the generator works out how much light hits it from your direction and maps that to a tone between the darkest and brightest colour in the albedo.sh palette.
+    Then it dithers with the same Bayer matrix as the albedo.sh homepage globe (4×4 at 16 px, 8×8 at 32 px), so each pixel lands on exactly one of the five colours. Circles are drawn row by row for a smooth outline.
+    Outlined adds a 1 px night ring, and Framed puts the globe on a tile of night sky. The output is exact pixels with nothing blurred, and the ICO holds both the 16 px and the 32 px image.
+  </p>
+  <p class="credit"><span class="disclaimer">Not affiliated with albedo, just a fan.</span>Made by <a href="https://bsky.app/profile/ciaranlyons.com">@ciaranlyons.com</a> · <a href="https://github.com/clyons/albedo-favicon-generator">Source</a></p>
+</div>
+
+<script>
+// ------------------------------------------------------------------ palette + shapes
+const PAL = { n: [0x1B, 0x15, 0x1D], d: [0x3A, 0x2B, 0x42], m: [0x8B, 0x63, 0xB0], l: [0xDD, 0xB3, 0xFF], h: [0xF6, 0xEF, 0xF8] };
+const RAMP = 'ndmlh';
+const BAYER4 = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]];
+// Light intensity -> position on the ramp. Level k|k+1 boundary sits at v = k + 0.5.
+const KNOTS = [[-0.35, 0.5], [0.5, 1.5], [0.78, 2.5], [0.93, 3.5]];
+const HERO_LIGHT = [-0.55, -0.6, 0.6];
+
+const mirror = half => half.concat(half.slice().reverse());
+// Circles written as row widths. Each one is symmetric about its diagonal, and its
+// edge runs shrink toward 45 degrees, so it reads round rather than octagonal.
+const SHAPES = {
+  outlined: {
+    16: [4, 8, 10, 12, 14, 14, 16, 16, 16, 16, 14, 14, 12, 10, 8, 4],          // runs 4-2-1-1-1-2-4
+    32: mirror([8, 14, 18, 20, 22, 24, 26, 26, 28, 28, 28, 30, 30, 30, 30]),    // runs 4-3-2-1-1-1-1-2-3-4
+  },
+  framed: {
+    16: [4, 8, 10, 10, 12, 12, 12, 12, 10, 10, 8, 4],
+    32: mirror([6, 12, 14, 18, 20, 20, 22, 24, 24, 24, 26, 26, 26]),
+  },
+};
+const TILE_CORNERS = { 16: [[0, 0]], 32: [[0, 0], [1, 0], [0, 1]] };
+
+function bayer(x, y, size) {
+  if (size === 4) return (BAYER4[y % 4][x % 4] + 0.5) / 16;
+  const b2 = [[0, 2], [3, 1]];
+  return (4 * BAYER4[y % 4][x % 4] + b2[(y >> 2) % 2][(x >> 2) % 2] + 0.5) / 64;
+}
+
+function rampPos(i) {
+  let a, b;
+  if (i <= KNOTS[0][0]) [a, b] = [KNOTS[0], KNOTS[1]];
+  else if (i >= KNOTS[KNOTS.length - 1][0]) [a, b] = [KNOTS[KNOTS.length - 2], KNOTS[KNOTS.length - 1]];
+  else for (let k = 0; k < KNOTS.length - 1; k++) if (KNOTS[k][0] <= i && i <= KNOTS[k + 1][0]) { [a, b] = [KNOTS[k], KNOTS[k + 1]]; break; }
+  return a[1] + (i - a[0]) * (b[1] - a[1]) / (b[0] - a[0]);
+}
+
+function maskFromWidths(n, widths) {
+  const top = Math.floor((n - widths.length) / 2);
+  const m = Array.from({ length: n }, () => Array(n).fill(false));
+  widths.forEach((w, i) => { const left = Math.floor((n - w) / 2); for (let x = left; x < left + w; x++) m[top + i][x] = true; });
+  return m;
+}
+
+function isEdge(m, x, y) {
+  const n = m.length;
+  return [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => {
+    const xx = x + dx, yy = y + dy;
+    return xx < 0 || yy < 0 || xx >= n || yy >= n || !m[yy][xx];
+  });
+}
+
+function shadeGlobe(n, widths, L) {
+  const m = maskFromWidths(n, widths);
+  const c = n / 2, r = widths.length / 2;
+  const len = Math.hypot(L[0], L[1], L[2]);
+  const g = Array.from({ length: n }, () => Array(n).fill('.'));
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    if (!m[y][x]) continue;
+    const nx = (x + 0.5 - c) / r, ny = (y + 0.5 - c) / r;
+    const nz = Math.sqrt(Math.max(0, 1 - nx * nx - ny * ny));
+    const i = (nx * L[0] + ny * L[1] + nz * L[2]) / len;
+    const k = Math.floor(rampPos(i) + bayer(x, y, n === 16 ? 4 : 8));
+    g[y][x] = RAMP[Math.max(0, Math.min(4, k))];
+  }
+  return { g, m };
+}
+
+// A: the globe with a 1 px night outline all round, so it holds on any tab colour.
+function outlined(n, L) {
+  const { g, m } = shadeGlobe(n, SHAPES.outlined[n], L);
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (m[y][x] && isEdge(m, x, y)) g[y][x] = 'n';
+  return g;
+}
+
+// B: the globe in a square of night sky; the shadow side fades into it like the hero.
+function framed(n, L) {
+  const { g } = shadeGlobe(n, SHAPES.framed[n], L);
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const corner = TILE_CORNERS[n].some(([cx, cy]) => (x === cx || x === n - 1 - cx) && (y === cy || y === n - 1 - cy));
+    if (corner) g[y][x] = '.';
+    else if (g[y][x] === '.') g[y][x] = 'n';
+  }
+  return g;
+}
+
+const VERSIONS = [
+  { key: 'outlined', title: 'A · Outlined', blurb: 'Full-bleed globe with a 1 px night ring.', fn: outlined },
+  { key: 'framed', title: 'B · Framed', blurb: 'A 12 px globe on a tile of night sky.', fn: framed },
+];
+
+// ------------------------------------------------------------------ drawing
+function paint(canvas, grid) {
+  const n = grid.length;
+  canvas.width = canvas.height = n;
+  const ctx = canvas.getContext('2d');
+  const img = ctx.createImageData(n, n);
+  grid.forEach((row, y) => row.forEach((ch, x) => {
+    const o = (y * n + x) * 4;
+    if (ch in PAL) { img.data.set(PAL[ch], o); img.data[o + 3] = 255; }
+  }));
+  ctx.putImageData(img, 0, 0);
+}
+
+const pngBytes = canvas => new Promise(res => canvas.toBlob(b => b.arrayBuffer().then(res), 'image/png'));
+
+async function icoBlob(canvases) {
+  // PNG-in-ICO: one directory entry per size.
+  const pngs = await Promise.all(canvases.map(pngBytes));
+  const head = new DataView(new ArrayBuffer(6 + 16 * pngs.length));
+  head.setUint16(2, 1, true); head.setUint16(4, pngs.length, true);
+  let offset = 6 + 16 * pngs.length;
+  pngs.forEach((buf, i) => {
+    const size = canvases[i].width, e = 6 + 16 * i;
+    head.setUint8(e, size % 256); head.setUint8(e + 1, size % 256);
+    head.setUint16(e + 4, 1, true); head.setUint16(e + 6, 32, true);
+    head.setUint32(e + 8, buf.byteLength, true); head.setUint32(e + 12, offset, true);
+    offset += buf.byteLength;
+  });
+  return new Blob([head.buffer, ...pngs], { type: 'image/x-icon' });
+}
+
+function download(blob, name) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+// ------------------------------------------------------------------ UI
+const cards = document.getElementById('cards');
+const views = VERSIONS.map(v => {
+  const el = document.createElement('section');
+  el.className = 'panel';
+  el.innerHTML = `
+    <h2>${v.title}</h2><p class="hint">${v.blurb}</p>
+    <div class="zoom">
+      <figure><div class="grid g16"><canvas data-z="16"></canvas></div><figcaption>16 × 16</figcaption></figure>
+      <figure><div class="grid g32"><canvas data-z="32"></canvas></div><figcaption>32 × 32</figcaption></figure>
+    </div>
+    <div class="tabs">
+      <div class="tab" style="background:#fff;color:#202124"><canvas data-tab style="width:16px;height:16px"></canvas><span>albedo</span><i>×</i></div>
+      <div class="tab" style="background:#35363a;color:#e8eaed"><canvas data-tab style="width:16px;height:16px"></canvas><span>albedo</span><i>×</i></div>
+    </div>
+    <div class="actual">
+      ${['#fff', '#35363a', '#000'].map(bg => `<div class="${bg === '#fff' ? 'on-light' : 'on-dark'}" style="background:${bg}">
+        <button class="pick" data-pick="16" aria-pressed="false" aria-label="16 px"><canvas data-a="16" style="width:16px;height:16px"></canvas></button>
+        <button class="pick" data-pick="32" aria-pressed="false" aria-label="32 px"><canvas data-a="32" style="width:32px;height:32px"></canvas></button>
+      </div>`).join('')}
+    </div>
+    <div class="downloads">
+      <button data-dl="ico">favicon.ico <span class="arr" aria-hidden="true">↗</span></button>
+      <button data-dl="16">16 px PNG <span class="arr" aria-hidden="true">↗</span></button>
+      <button data-dl="32">32 px PNG <span class="arr" aria-hidden="true">↗</span></button>
+    </div>`;
+  cards.appendChild(el);
+  const view = { v, el, grids: {}, pick: 16 };
+  el.querySelectorAll('.pick').forEach(b => b.onclick = () => { view.pick = +b.dataset.pick; favView = view; showPick(view); updateFavicon(); });
+  el.querySelector('[data-dl="ico"]').onclick = async () => download(await icoBlob([16, 32].map(n => canvasFor(view, n))), `albedo-${v.key}.ico`);
+  el.querySelector('[data-dl="16"]').onclick = async () => download(new Blob([await pngBytes(canvasFor(view, 16))]), `albedo-${v.key}-16.png`);
+  el.querySelector('[data-dl="32"]').onclick = async () => download(new Blob([await pngBytes(canvasFor(view, 32))]), `albedo-${v.key}-32.png`);
+  return view;
+});
+
+// The tab mock-ups show whichever size is picked in the preview row.
+// This page's own favicon is the version you last switched, in both sizes.
+let favView;
+function updateFavicon() {
+  favView = favView || views[0];
+  for (const n of [16, 32]) document.getElementById(`fav${n}`).href = canvasFor(favView, n).toDataURL('image/png');
+}
+
+function showPick(view) {
+  view.el.querySelectorAll('.pick').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.pick === view.pick)));
+  if (view.grids[view.pick]) view.el.querySelectorAll('canvas[data-tab]').forEach(c => paint(c, view.grids[view.pick]));
+}
+
+function canvasFor(view, n) { const c = document.createElement('canvas'); paint(c, view.grids[n]); return c; }
+function flash(btn, msg) { const t = btn.textContent; btn.textContent = msg; setTimeout(() => (btn.textContent = t), 1200); }
+
+// Light state: a point (x, y) on the unit disc as seen from the front; z is the
+// height that keeps the vector unit-length. The default light is kept as an exact
+// vector so it always produces the same pixels.
+let L = HERO_LIGHT.slice();
+const unit = v => { const s = Math.hypot(...v); return v.map(c => c / s); };
+const toAzEl = v => {
+  const [x, y, z] = unit(v);
+  return { az: (Math.atan2(x, -y) * 180 / Math.PI + 360) % 360, el: Math.asin(Math.max(-1, Math.min(1, z))) * 180 / Math.PI };
+};
+const fromAzEl = (az, el) => {
+  const a = az * Math.PI / 180, e = el * Math.PI / 180;
+  return [Math.cos(e) * Math.sin(a), -Math.cos(e) * Math.cos(a), Math.sin(e)];
+};
+const COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+const compassName = az => COMPASS[Math.round(az / 45) % 8];
+
+function render() {
+  for (const view of views) {
+    for (const n of [16, 32]) {
+      view.grids[n] = view.v.fn(n, L);
+      view.el.querySelectorAll(`canvas[data-z="${n}"], canvas[data-a="${n}"]`).forEach(c => paint(c, view.grids[n]));
+    }
+    showPick(view);
+  }
+  const { az, el } = toAzEl(L);
+  const front = el > 89.5;
+  document.getElementById('azOut').textContent = front ? 'front' : `${compassName(az)} · ${Math.round(az)}°`;
+  document.getElementById('elOut').textContent = `${Math.round(el)}°`;
+  document.getElementById('az').value = Math.round(az); document.getElementById('azVal').textContent = `${Math.round(az)}°`;
+  document.getElementById('el').value = Math.round(el); document.getElementById('elVal').textContent = `${Math.round(el)}°`;
+  document.querySelectorAll('#compass button').forEach(b => b.setAttribute('aria-pressed',
+    String(b.dataset.dir === 'front' ? front : !front && Math.abs(((az - +b.dataset.az + 540) % 360) - 180) < 0.5)));
+  drawPad();
+  updateFavicon();
+  const [x, y] = unit(L);
+  history.replaceState(null, '', `#light=${x.toFixed(3)},${y.toFixed(3)}`);
+}
+
+// Pad: draws a smooth version of the lit sphere plus a handle for the light.
+const pad = document.getElementById('pad'), padCanvas = document.getElementById('padCanvas');
+function drawPad() {
+  const ctx = padCanvas.getContext('2d'), S = padCanvas.width, R = S / 2 - 22;
+  ctx.clearRect(0, 0, S, S);
+  const img = ctx.createImageData(S, S), u = unit(L);
+  for (let py = 0; py < S; py++) for (let px = 0; px < S; px++) {
+    const nx = (px - S / 2) / R, ny = (py - S / 2) / R, rr = nx * nx + ny * ny;
+    if (rr > 1) continue;
+    const i = nx * u[0] + ny * u[1] + Math.sqrt(1 - rr) * u[2];
+    const k = Math.max(0, Math.min(4, Math.floor(rampPos(i) + 0.5)));
+    const o = (py * S + px) * 4;
+    img.data.set(PAL[RAMP[k]], o); img.data[o + 3] = 120;
+  }
+  ctx.putImageData(img, 0, 0);
+  ctx.strokeStyle = '#3a2b42'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(S / 2, S / 2, R, 0, Math.PI * 2); ctx.stroke();
+  ctx.setLineDash([4, 6]);
+  ctx.beginPath(); ctx.moveTo(S / 2, S / 2 - R); ctx.lineTo(S / 2, S / 2 + R); ctx.moveTo(S / 2 - R, S / 2); ctx.lineTo(S / 2 + R, S / 2); ctx.stroke();
+  ctx.setLineDash([]);
+  const hx = S / 2 + u[0] * R, hy = S / 2 + u[1] * R;
+  ctx.strokeStyle = '#ddb3ff'; ctx.beginPath(); ctx.moveTo(S / 2, S / 2); ctx.lineTo(hx, hy); ctx.stroke();
+  ctx.fillStyle = '#f6eff8'; ctx.beginPath(); ctx.arc(hx, hy, 11, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#1b151d'; ctx.lineWidth = 3; ctx.stroke();
+}
+
+function setFromPad(e) {
+  const b = pad.getBoundingClientRect(), R = (b.width / 2) * (1 - 44 / padCanvas.width);
+  let x = (e.clientX - b.left - b.width / 2) / R, y = (e.clientY - b.top - b.height / 2) / R;
+  const s = Math.hypot(x, y); if (s > 1) { x /= s; y /= s; }
+  L = [x, y, Math.sqrt(Math.max(0, 1 - x * x - y * y))];
+  render();
+}
+pad.addEventListener('pointerdown', e => { pad.setPointerCapture(e.pointerId); setFromPad(e); });
+pad.addEventListener('pointermove', e => { if (pad.hasPointerCapture(e.pointerId)) setFromPad(e); });
+pad.addEventListener('keydown', e => {
+  const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+  if (!d) return;
+  e.preventDefault();
+  let [x, y] = unit(L); x += d[0] * 0.05; y += d[1] * 0.05;
+  const s = Math.hypot(x, y); if (s > 1) { x /= s; y /= s; }
+  L = [x, y, Math.sqrt(Math.max(0, 1 - x * x - y * y))];
+  render();
+});
+
+const compass = document.getElementById('compass');
+['NW', 'N', 'NE', 'W', 'front', 'E', 'SW', 'S', 'SE'].forEach(dir => {
+  const b = document.createElement('button');
+  b.textContent = dir === 'front' ? '●' : dir; b.dataset.dir = dir;
+  b.title = dir === 'front' ? 'Light from straight in front' : `Light from the ${dir}`;
+  if (dir !== 'front') b.dataset.az = COMPASS.indexOf(dir) * 45;
+  b.onclick = () => {
+    const { el } = toAzEl(L);
+    L = dir === 'front' ? [0, 0, 1] : fromAzEl(+b.dataset.az, Math.min(el, 89));
+    render();
+  };
+  compass.appendChild(b);
+});
+document.getElementById('az').oninput = e => { L = fromAzEl(+e.target.value, toAzEl(L).el); render(); };
+document.getElementById('el').oninput = e => { L = fromAzEl(toAzEl(L).az, +e.target.value); render(); };
+document.getElementById('reset').onclick = () => { L = HERO_LIGHT.slice(); render(); };
+document.getElementById('copyLink').onclick = e => navigator.clipboard.writeText(location.href).then(() => flash(e.target, 'Copied'));
+
+// Restore a shared light from the URL: #light=x,y
+const m = location.hash.match(/light=(-?[\d.]+),(-?[\d.]+)/);
+if (m) { const x = +m[1], y = +m[2]; if (Math.hypot(x, y) <= 1) L = [x, y, Math.sqrt(1 - x * x - y * y)]; }
+
+render();
+</script>
+</body>
+</html>
