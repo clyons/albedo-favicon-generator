@@ -6,6 +6,10 @@ A pixel-art favicon generator for [albedo.sh](https://albedo.sh). Point the ligh
 
 [![The generator: a light pad on the left, and the Outlined and Framed globes at 16 and 32 px with tab previews](outputs/preview.png)](https://clyons.github.io/albedo-favicon-generator/)
 
+## Palette study
+
+The favicon started with a study of the original Albedo globe. Compare colour reductions and resolutions from 256 to 32 px on black and white, with actual-size previews. [Open the interactive study](https://clyons.github.io/albedo-favicon-generator/studies/palette/)
+
 ## Two versions
 
 - **Outlined:** a full-bleed globe with a 1 px night ring, so it holds its shape on any tab colour.
